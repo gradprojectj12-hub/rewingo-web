@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Users collection - users can read their own data
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if false; // Users cannot delete themselves via app
+    }
+    
+    // Admin collection - only admins can access
+    match /admins/{adminId} {
+      allow read: if request.auth != null && isAdmin();
+      allow write: if false; // Admins can only be created via console
+    }
+    
+    // Sessions collection - users can read/write their own sessions, admins can read all
+    match /sessions/{sessionId} {
+      allow read: if request.auth != null && 
+                    (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if false;
+    }
+    
+    // Redemptions collection - users can read/write their own redemptions, admins can read all
+    match /redemptions/{redemptionId} {
+      allow read: if request.auth != null && 
+                    (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if request.auth != null;
+      allow update: if false; // Redemptions are immutable
+      allow delete: if false;
+    }
+    
+    // Login logs - users can create their own logs, admins can read all
+    match /login_logs/{logId} {
+      allow read: if request.auth != null && isAdmin();
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+    
+    // Feedback collection - users can create, admins can read all
+    match /feedback/{feedbackId} {
+      allow read: if request.auth != null && 
+                    (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if false;
+    }
+    
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+  }
+}
